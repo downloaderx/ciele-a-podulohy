@@ -65,7 +65,7 @@ export function RoutinesWorkspace({ routines, canEdit, personName, saveStatus, o
       }}>
         <h2>{creating ? 'Nová rutina' : 'Upraviť rutinu'}</h2>
         <label>Názov rutiny<input autoFocus required maxLength={200} value={title} placeholder="Napríklad Ranná rutina" onChange={(event) => setTitle(event.target.value)} /></label>
-        <p>Zmeny krokov sa použijú pri ďalšom spustení.</p>
+        <p>Uložené kroky uvidíš hneď. Upravenú rutinu môžeš potom spustiť od začiatku.</p>
         <ol>{steps.map((step, index) => <li key={step.id}>
           <input aria-label={`Krok ${index + 1}`} maxLength={2000} value={step.title} placeholder="Čo spravím?" onChange={(event) => setSteps((current) => current.map((item) => item.id === step.id ? { ...item, title: event.target.value } : item))} />
           <div className="routine-step-tools"><button type="button" aria-label={`Krok ${index + 1} vyššie`} disabled={index === 0} onClick={() => move(index, -1)}>↑</button><button type="button" aria-label={`Krok ${index + 1} nižšie`} disabled={index === steps.length - 1} onClick={() => move(index, 1)}>↓</button><button type="button" aria-label={`Odstrániť krok ${index + 1}`} disabled={steps.length === 1} onClick={() => setSteps((current) => current.filter((item) => item.id !== step.id))}>Odobrať</button></div>
@@ -86,7 +86,9 @@ export function RoutinesWorkspace({ routines, canEdit, personName, saveStatus, o
 function RoutineNote({ routine, canEdit, onEdit, onAction }: Pick<Props, 'canEdit' | 'onAction'> & { routine: Goal; onEdit: () => void }) {
   const run = routine.routineRun;
   const progress = run ? routineProgress(run) : undefined;
-  const steps = run?.steps ?? routine.children.filter((step) => !step.deletedAt);
+  const savedSteps = routine.children.filter((step) => !step.deletedAt);
+  const steps = run?.steps ?? savedSteps;
+  const definitionChanged = Boolean(run && (steps.length !== savedSteps.length || steps.some((step, index) => step.id !== savedSteps[index]?.id || step.title !== savedSteps[index]?.title)));
   const listRef = useRef<HTMLOListElement>(null);
   const currentIndex = progress?.index;
   useEffect(() => {
@@ -96,8 +98,7 @@ function RoutineNote({ routine, canEdit, onEdit, onAction }: Pick<Props, 'canEdi
     if (itemRect.bottom > listRect.bottom) list.scrollTop += itemRect.bottom - listRect.bottom;
     else if (itemRect.top < listRect.top) list.scrollTop -= listRect.top - itemRect.top;
   }, [run?.id, currentIndex]);
-  return <article className="todo-note note-lavender routine-note" aria-label={`Rutina: ${routine.title}`}>
-    <header className="todo-note-heading"><div><h2>{routine.title}</h2><span>{run ? currentIndex === -1 ? 'Rutina je prejdená' : `${run.paused ? 'Pozastavené · ' : ''}Krok ${currentIndex! + 1} z ${steps.length}` : `Počet krokov: ${steps.length}`}</span></div>{canEdit && <button type="button" aria-label={`Upraviť rutinu: ${routine.title}`} onClick={onEdit}>⋯</button>}</header>
+  const runContent = <>
     <ol className="note-checklist routine-step-list" aria-label={`Kroky rutiny ${routine.title}`} ref={listRef}>{steps.map((step, index) => {
       const outcome = progress?.outcomes.get(step.id);
       const current = currentIndex === index;
@@ -106,5 +107,16 @@ function RoutineNote({ routine, canEdit, onEdit, onAction }: Pick<Props, 'canEdi
     <fieldset className="routine-note-controls" disabled={!canEdit} aria-label={`Ovládanie rutiny ${routine.title}`}>
       {!run ? <button className="routine-start" type="button" onClick={() => onAction(routine.id, 'start')}>Spustiť rutinu</button> : currentIndex === -1 ? <><p>Hotové: {progress!.done} · Preskočené: {progress!.skipped}</p><button className="routine-start" type="button" onClick={() => onAction(routine.id, 'start')}>Spustiť znova</button><button type="button" onClick={() => onAction(routine.id, 'back')}>Späť na posledný krok</button></> : run.paused ? <button className="routine-start" type="button" onClick={() => onAction(routine.id, 'resume')}>Pokračovať</button> : <><div className="routine-actions"><button className="routine-done" type="button" onClick={() => onAction(routine.id, 'done')}>✓ Hotovo</button><button type="button" onClick={() => onAction(routine.id, 'skipped')}>Preskočiť</button></div><div className="routine-actions"><button disabled={currentIndex === 0} type="button" onClick={() => onAction(routine.id, 'back')}>← Späť</button><button type="button" onClick={() => onAction(routine.id, 'pause')}>Pozastaviť</button></div></>}
     </fieldset>
+  </>;
+  return <article className="todo-note note-lavender routine-note" aria-label={`Rutina: ${routine.title}`}>
+    <header className="todo-note-heading"><div><h2>{routine.title}</h2><span>{run && !definitionChanged ? currentIndex === -1 ? 'Rutina je prejdená' : `${run.paused ? 'Pozastavené · ' : ''}Krok ${currentIndex! + 1} z ${steps.length}` : `Počet krokov: ${savedSteps.length}`}</span></div>{canEdit && <button type="button" aria-label={`Upraviť rutinu: ${routine.title}`} onClick={onEdit}>⋯</button>}</header>
+    {definitionChanged ? <>
+      <ol className="note-checklist routine-step-list" aria-label={`Uložené kroky rutiny ${routine.title}`}>
+        {savedSteps.map((step, index) => <li key={step.id}><span className="routine-step-number" aria-hidden="true">{index + 1}</span><span className="routine-step-title">{step.title}</span></li>)}
+      </ol>
+      <p className="routine-footnote" role="status">Kroky sú upravené. Spusti upravenú verziu od začiatku alebo pokračuj v pôvodnom postupe nižšie.</p>
+      <button className="routine-start" type="button" disabled={!canEdit} onClick={() => onAction(routine.id, 'start')}>Spustiť upravenú rutinu</button>
+      <details className="routine-previous-run"><summary>Rozbehnutá rutina · pôvodné kroky</summary>{runContent}</details>
+    </> : runContent}
   </article>;
 }
