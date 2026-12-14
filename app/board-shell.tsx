@@ -604,7 +604,14 @@ export default function Home() {
   function routineAction(id: string, action: 'start' | 'done' | 'skipped' | 'back' | 'pause' | 'resume') {
     if (!canEditBoard) return;
     const eventId = createId(), now = new Date().toISOString();
-    setGoals((current) => current.map((goal) => goal.id === id && goal.category === 'routine' && getGoalSpaceId(goal) === boardSpaceId && !goal.deletedAt ? { ...goal, updatedById: activePersonId, routineRun: action === 'start' ? startRoutine(goal, eventId, now) : goal.routineRun ? advanceRoutine(goal.routineRun, action, eventId, now) : undefined } : goal));
+    const queued = sync.saveChanges((current) => {
+      const routine = current.goals.find((goal) => goal.id === id && goal.category === 'routine' && getGoalSpaceId(goal) === boardSpaceId && !goal.deletedAt);
+      if (!routine) return current;
+      const run = action === 'start' ? startRoutine(routine, eventId, now) : routine.routineRun ? advanceRoutine(routine.routineRun, action, eventId, now) : undefined;
+      if (!run || run === routine.routineRun) return current;
+      return { ...current, goals: current.goals.map((goal) => goal.id === id ? { ...goal, updatedById: activePersonId, routineRun: run } : goal) };
+    });
+    if (queued && action === 'done') setCompletionBurst((current) => current + 1);
   }
 
   function addTodoList(title: string) {
