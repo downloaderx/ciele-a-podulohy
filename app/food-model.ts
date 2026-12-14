@@ -35,6 +35,7 @@ const ingredientForms = new Map([
   ['ryza', 'ryze', 'ryzu', 'ryzou', 'ryzi'],
   ['sol', 'soli', 'solou'],
   ['zelenina', 'zeleniny', 'zelenine', 'zeleninu', 'zeleninou'],
+  ['mix', 'mixy', 'mixu', 'mixom', 'mixe', 'mixov', 'mixoch', 'mixmi'],
 ].flatMap(([base, ...forms]) => [base, ...forms].map((form) => [form, base] as const)));
 
 function ingredientWords(key: string): string[] {

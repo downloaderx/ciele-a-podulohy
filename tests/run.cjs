@@ -1395,6 +1395,27 @@ test('a stocked vegetable mix covers a recipe that asks for any vegetable', () =
   assert.equal(foodModel.recipeAvailability(recipe, [pantry]).percent, 0);
 });
 
+test('frozen vegetable mix matches singular and plural mix forms while preserving qualifiers', () => {
+  const { pantry, recipe } = foodFixture();
+  for (const [stockName, recipeName] of [
+    ['Mrazená zelenina mixy (rôzne)', 'mrazená zelenina - mix (napr. mrkva a hrášok)'],
+    ['Mrazená zelenina - mix', 'mrazená zelenina mixy'],
+    ['Mrazená zelenina mixov', 'mrazená zelenina mixu'],
+  ]) {
+    pantry.children = [foodModel.createFoodIngredient('frozen-stock', stockName, '', 'person-1', true)];
+    recipe.children = [
+      foodModel.createFoodIngredient('frozen-recipe', recipeName, '', 'person-1'),
+      foodModel.createFoodIngredient('fresh-recipe', 'čerstvá zelenina mix', '', 'person-1'),
+      foodModel.createFoodIngredient('nut-recipe', 'orechový mix', '', 'person-1'),
+    ];
+    const coverage = foodModel.recipeAvailability(recipe, [pantry]);
+    assert.deepEqual(coverage.have.map(item => item.id), ['frozen-recipe']);
+    assert.deepEqual(coverage.missing.map(item => item.id), ['fresh-recipe', 'nut-recipe']);
+    pantry.children[0].done = false;
+    assert.equal(foodModel.recipeAvailability(recipe, [pantry]).have.length, 0);
+  }
+});
+
 test('moving a shared goal to agreements preserves its contents and both profiles can add their own entries', () => {
   const before = state();
   before.goals[0].children = [task('original-step')];
